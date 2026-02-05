@@ -1,0 +1,117 @@
+-- FiveM Style FPS HUD (FPS / MS / RAM)
+-- Toggle F | Draggable | Minecraft Font
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+
+-- Evita duplicar
+if player:WaitForChild("PlayerGui"):FindFirstChild("FiveMPerformanceHUD") then
+	return
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "FiveMPerformanceHUD"
+gui.ResetOnSpawn = false
+gui.Parent = player.PlayerGui
+
+-- Label
+local label = Instance.new("TextLabel")
+label.Size = UDim2.new(0, 240, 0, 22)
+label.AnchorPoint = Vector2.new(1, 0)
+label.Position = UDim2.new(1, -8, 0, 8)
+label.BackgroundTransparency = 1
+label.TextXAlignment = Enum.TextXAlignment.Right
+label.TextYAlignment = Enum.TextYAlignment.Center
+label.Font = Enum.Font.Arcade
+label.TextSize = 14
+label.TextColor3 = Color3.fromRGB(255,255,255)
+label.RichText = true
+label.Active = true
+label.Parent = gui
+
+-- Toggle F
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.F then
+		label.Visible = not label.Visible
+	end
+end)
+
+-- Drag
+local dragging, dragStart, startPos
+
+label.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+	or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = label.Position
+	end
+end)
+
+label.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+	or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (
+		input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch
+	) then
+		local delta = input.Position - dragStart
+		label.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+-- FPS
+local frames, lastUpdate, fps = 0, tick(), 60
+
+local function fpsColor(v)
+	if v >= 55 then return Color3.fromRGB(0,255,0)
+	elseif v >= 35 then return Color3.fromRGB(255,200,0)
+	else return Color3.fromRGB(255,0,0) end
+end
+
+local function pingColor(ms)
+	if ms <= 90 then return Color3.fromRGB(0,255,0)
+	elseif ms <= 160 then return Color3.fromRGB(255,200,0)
+	else return Color3.fromRGB(255,0,0) end
+end
+
+RunService.RenderStepped:Connect(function()
+	frames += 1
+	if tick() - lastUpdate >= 1 then
+		fps = frames
+		frames = 0
+		lastUpdate = tick()
+	end
+
+	local ping = math.floor(
+		Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+	)
+
+	local ram = math.floor(
+		Stats:GetTotalMemoryUsageMb() / 4096 * 100
+	)
+
+	label.Text = string.format(
+		'<font color="rgb(%d,%d,%d)">FPS:%d</font> / ' ..
+		'<font color="rgb(%d,%d,%d)">MS:%d</font> / RAM:%d%%',
+		fpsColor(fps).R*255, fpsColor(fps).G*255, fpsColor(fps).B*255, fps,
+		pingColor(ping).R*255, pingColor(ping).G*255, pingColor(ping).B*255, ping,
+		ram
+	)
+end)
